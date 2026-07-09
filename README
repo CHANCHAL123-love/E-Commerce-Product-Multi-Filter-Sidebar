@@ -1,0 +1,88 @@
+# E-Commerce Product Multi-Filter Sidebar
+
+A React component implementing a marketplace-style product browsing interface with instant, combinatorial filtering and sorting — no submit button, no page reloads.
+
+## Features
+
+- **Category filter** — multi-select checklist (Electronics, Apparel, Footwear)
+- **Price range filter** — dual-bound slider (independent min/max, mutually constrained)
+- **Minimum rating filter** — single-select radio group (1–5 stars)
+- **Sort By dropdown** — Default, Price: Low to High, Top Rated First
+- **Instant updates** — every filter/sort change re-renders the grid immediately
+- **Empty state** — shows "No items match your criteria." with a Reset button when filters return zero results
+- **Reset Filters** — clears all active filters and sort back to defaults
+
+## Tech Stack
+
+- React (functional components + hooks: `useState`, `useMemo`)
+- No external UI or state-management libraries
+- Inline styles (single-file component)
+
+## Architecture — Two-Stage Data Pipeline
+
+Filtering and sorting are implemented as **separate, pure, independently testable functions**, kept out of the component and JSX entirely:
+
+```
+PRODUCTS (master array)
+   │
+   ▼
+filterProducts(products, filterState)   → category AND price AND rating (AND logic)
+   │
+   ▼
+sortProducts(filteredProducts, sortBy)  → operates only on the filtered result, never the raw array
+   │
+   ▼
+visible products rendered as cards
+```
+
+### `filterProducts(products, filterState)`
+- Accepts the master product array and current filter state (`categories`, `priceRange`, `minRating`)
+- Returns products matching **all** active filters (intersection / AND logic)
+- If no filters are active, returns the original array unchanged (no unnecessary filtering pass)
+
+### `sortProducts(filteredProducts, sortBy)`
+- Accepts the **already-filtered** array — never touches the master dataset
+- Returns a **new sorted array**; the input is copied first (`[...filteredProducts]`) since `Array.prototype.sort()` mutates in place, and mutating a `useMemo`-cached filtered result would cause stale/incorrect state
+- Supports: `"default"` (no-op), `"price_low_high"`, `"top_rated"`
+
+Both functions are exported so they can be unit-tested in isolation from the UI.
+
+## How to Run
+
+### Option A — Vite (recommended)
+```bash
+npm create vite@latest product-filter -- --template react
+cd product-filter
+npm install
+# replace src/App.jsx with this file's contents
+npm run dev
+```
+Opens at `http://localhost:5173`
+
+### Option B — StackBlitz / CodeSandbox / Replit
+Create a React template project, paste this file into `App.jsx`, and it runs instantly with no local setup.
+
+### Option C — Single HTML file (offline fallback)
+Load React, ReactDOM, and Babel via CDN `<script>` tags, paste the component inside a `<script type="text/babel">` block, and open the file directly in a browser.
+
+## Edge Cases Handled
+
+- No filters selected → full inventory is shown
+- Filters combine to zero matches → grid is hidden, empty-state message + Reset button shown instead
+- Price slider: min value is clamped so it can never exceed the current max, and vice versa
+- Sorting an empty filtered list is a no-op — no errors
+- Sort never mutates the filtered array in place, preventing stale memoized state
+
+## Known Limitations / Possible Improvements
+
+- **Dual price slider is two independent range inputs**, not a single shared-track dual-thumb slider — functionally equivalent but visually simpler than a true one-track design; a custom CSS/component slider would be needed for exact visual parity with typical marketplace UIs.
+- **Product images are hotlinked from third-party sites** (retailer/CDN URLs) rather than self-hosted assets — some may fail to load or break over time due to hotlink protection or link rot. For production, images should be hosted locally or via a stable CDN.
+- **Client-side filtering/sorting** works well at this dataset size but won't scale to a "high-traffic marketplace" with large catalogs — at scale, filtering and sorting should move server-side (API query params + DB `WHERE`/`ORDER BY`) with pagination.
+- No debounce on the price slider — every pixel of drag triggers a re-filter; fine here, but worth debouncing for large datasets.
+- No secondary sort key for ties (e.g., two products with identical ratings under "Top Rated First" fall back to array/insertion order).
+
+## File Structure
+
+```
+App.jsx   — full component: data, filterProducts, sortProducts, UI, styles
+```
